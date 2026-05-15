@@ -1,0 +1,30 @@
+\documentclass[tikz,border=8pt]{standalone}
+\usepackage{amsmath}
+\usetikzlibrary{automata,positioning,arrows.meta}
+\begin{document}
+% State meanings:
+% q0 = {0} start
+% q1 = {1,3}
+% q2 = {2}
+% q3 = {2,4} accepting
+% Accepting states: {3}
+% Complete with sink: True
+\begin{tikzpicture}[shorten >=1pt, on grid, auto, >=Stealth, node distance=2.8cm]
+  \node[state,initial] (q0) at (0.0,-0.0) {$q_{0}$};
+  \node[state] (q1) at (3.0,-0.0) {$q_{1}$};
+  \node[state] (q2) at (6.0,-0.0) {$q_{2}$};
+  \node[state,accepting] (q3) at (9.0,-0.0) {$q_{3}$};
+
+\path[->]
+  (q0) edge[bend left=14] node {\texttt{0}} (q1)
+  (q0) edge[bend left=14] node {\texttt{1}} (q2)
+  (q1) edge[loop above] node {\texttt{0}} (q1)
+  (q1) edge[bend left=14] node {\texttt{1}} (q3)
+  (q2) edge[bend left=18] node {\texttt{0}} (q1)
+  (q2) edge[loop above] node {\texttt{1}} (q2)
+  (q3) edge[bend left=18] node {\texttt{0}} (q1)
+  (q3) edge[bend left=18] node {\texttt{1}} (q2)
+;
+\end{tikzpicture}
+
+\end{document}

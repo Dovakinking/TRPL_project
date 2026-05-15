@@ -1,0 +1,351 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage{cmap}
+\usepackage[T2A]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[russian]{babel}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{geometry}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{listings}
+\geometry{margin=2.2cm}
+\hypersetup{colorlinks=true, linkcolor=blue, urlcolor=blue}
+
+\lstdefinestyle{code}{
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  columns=fullflexible,
+  frame=single,
+  keepspaces=true
+}
+
+\title{Построение ДКА по регулярному выражению\\на основе алгоритма Глушкова}
+\author{Проект по курсу «Теория и реализация языков программирования»}
+
+\begin{document}
+\maketitle
+
+\section{Постановка задачи}
+
+На вход подается строка, задающая регулярное выражение над конечным алфавитом.
+Нужно разобрать эту строку, построить по выражению детерминированный конечный
+автомат и вывести LaTeX/TikZ-код диаграммы автомата.
+
+В проекте используется следующая схема преобразования:
+\[
+  \text{строка} \longrightarrow \text{AST регулярного выражения}
+  \longrightarrow \text{НКА Глушкова}
+  \longrightarrow \text{ДКА}
+  \longrightarrow \text{TikZ}.
+\]
+
+Промежуточный НКА является автоматом позиций: каждое вхождение символа в
+регулярном выражении получает собственный номер. Если один и тот же символ
+встречается несколько раз, эти вхождения считаются разными позициями.
+
+\section{Синтаксис входного языка}
+
+Поддерживается следующий пользовательский синтаксис:
+
+\begin{lstlisting}[style=code]
+regex   ::= alt
+alt     ::= concat ("|" concat)*
+concat  ::= repeat*
+repeat  ::= atom ("*" | "+" | "?")*
+atom    ::= literal | escaped | "(" regex ")" | "\e" | "\0"
+\end{lstlisting}
+
+Приоритеты операций от большего к меньшему:
+\[
+  *, +, ? \quad > \quad \text{конкатенация} \quad > \quad |.
+\]
+
+Пустая конкатенация трактуется как $\varepsilon$. Поэтому выражение \texttt{a|}
+эквивалентно $a \mid \varepsilon$. Пробельные символы между токенами
+игнорируются. Чтобы сделать пробел символом алфавита, нужно использовать escape:
+\texttt{\textbackslash\ }.
+
+\begin{center}
+\begin{tabular}{>{\ttfamily}l l}
+\toprule
+\normalfont Запись & Значение \\
+\midrule
+a & символ алфавита \\
+rs & конкатенация \\
+r|s & объединение языков \\
+r* & итерация Клини \\
+r+ & одна или более копий $r$ \\
+r? & ноль или одна копия $r$ \\
+$\varepsilon$ или \textbackslash e & пустая строка \\
+$\varnothing$ или \textbackslash 0 & пустой язык \\
+\textbackslash x & литеральный символ $x$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Семантика регулярных выражений}
+
+Пусть $\Sigma$ --- конечный алфавит. Семантика регулярного выражения задается
+функцией $L$, сопоставляющей выражению язык над $\Sigma$:
+\begin{align*}
+L(\varnothing) &= \varnothing, &
+L(\varepsilon) &= \{\varepsilon\}, &
+L(a) &= \{a\},\\
+L(r \mid s) &= L(r) \cup L(s), &
+L(rs) &= L(r)L(s), &
+L(r^*) &= L(r)^*,\\
+L(r^+) &= L(r)L(r)^*, &
+L(r?) &= L(r) \cup \{\varepsilon\}.
+\end{align*}
+
+Искомый ДКА должен распознавать ровно язык $L(r)$ для входного выражения $r$.
+
+\section{Линеаризация и позиции}
+
+Перед построением автомата все вхождения терминальных символов нумеруются слева
+направо. Например, выражение
+\[
+  (a \mid b)^*abb
+\]
+после линеаризации имеет позиции
+\[
+  (a_1 \mid b_2)^*a_3b_4b_5.
+\]
+Функция $\operatorname{label}(i)$ возвращает исходный символ позиции.
+Для этой линеаризации:
+\[
+  \operatorname{label}(1)=a,\quad
+  \operatorname{label}(2)=b,\quad
+  \operatorname{label}(3)=a.
+\]
+
+\section{Атрибуты синтаксического дерева}
+
+Для каждого узла синтаксического дерева вычисляются четыре атрибута:
+\begin{itemize}
+  \item $\operatorname{nullable}(r)$ --- истина тогда и только тогда, когда
+  $\varepsilon \in L(r)$;
+  \item $\operatorname{First}(r)$ --- множество позиций, которые могут быть
+  первым символом некоторого слова из $L(r)$;
+  \item $\operatorname{Last}(r)$ --- множество позиций, которые могут быть
+  последним символом некоторого слова из $L(r)$;
+  \item $\operatorname{Follow}(i)$ --- множество позиций, которые могут идти
+  непосредственно после позиции $i$ в некотором слове языка.
+\end{itemize}
+
+Вычисление выполняется снизу вверх по дереву. Для $\operatorname{nullable}$,
+$\operatorname{First}$ и $\operatorname{Last}$ используются правила:
+
+\begin{center}
+\begin{tabular}{l c c c}
+\toprule
+$r$ & $\operatorname{nullable}(r)$ & $\operatorname{First}(r)$ & $\operatorname{Last}(r)$ \\
+\midrule
+$\varnothing$ & false & $\varnothing$ & $\varnothing$ \\
+$\varepsilon$ & true & $\varnothing$ & $\varnothing$ \\
+$a_i$ & false & $\{i\}$ & $\{i\}$ \\
+$x \mid y$ & $n_x \lor n_y$ & $F_x \cup F_y$ & $L_x \cup L_y$ \\
+$xy$ & $n_x \land n_y$ & $\begin{cases}F_x \cup F_y, & n_x \\ F_x, & \neg n_x\end{cases}$ & $\begin{cases}L_x \cup L_y, & n_y \\ L_y, & \neg n_y\end{cases}$ \\
+$x^*$ & true & $F_x$ & $L_x$ \\
+$x^+$ & $n_x$ & $F_x$ & $L_x$ \\
+$x?$ & true & $F_x$ & $L_x$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Здесь для краткости обозначено $n_x=\operatorname{nullable}(x)$,
+$F_x=\operatorname{First}(x)$, $L_x=\operatorname{Last}(x)$.
+
+Множества $\operatorname{Follow}$ пополняются двумя типами правил:
+\begin{enumerate}
+  \item для конкатенации $xy$: добавить связи
+  $\operatorname{Last}(x) \to \operatorname{First}(y)$;
+  \item для $x^*$ и $x^+$: добавить связи
+  $\operatorname{Last}(x) \to \operatorname{First}(x)$.
+\end{enumerate}
+
+Для альтернативы и опционального оператора новых связей $\operatorname{Follow}$
+не возникает; их множества наследуются от дочерних узлов.
+
+\section{НКА Глушкова}
+
+Пусть после линеаризации в выражении есть позиции $1,\dots,n$. НКА Глушкова
+задается пятеркой
+\[
+  A_G = (Q,\Sigma,\delta_G,0,F_G), \qquad Q=\{0,1,\dots,n\}.
+\]
+Состояние $0$ --- искусственное начальное состояние, не соответствующее символу
+выражения. Переходы определяются так:
+\begin{align*}
+\delta_G(0,a) &= \{j \in \operatorname{First}(r) \mid
+  \operatorname{label}(j)=a\},\\
+\delta_G(i,a) &= \{j \in \operatorname{Follow}(i) \mid
+  \operatorname{label}(j)=a\}, \qquad i>0.
+\end{align*}
+
+Множество принимающих состояний:
+\[
+  F_G = \operatorname{Last}(r) \cup
+  \begin{cases}
+    \{0\}, & \operatorname{nullable}(r),\\
+    \varnothing, & \text{иначе}.
+  \end{cases}
+\]
+
+У автомата Глушкова нет $\varepsilon$-переходов. Однако он может быть
+недетерминированным: если несколько позиций имеют одинаковую метку, то из одного
+состояния по одному символу может выходить несколько переходов.
+
+\section{Детерминизация}
+
+ДКА строится стандартным методом подмножеств. Его состояние --- множество
+состояний НКА Глушкова. Начальное состояние:
+\[
+  S_0 = \{0\}.
+\]
+Переход ДКА по символу $a$:
+\[
+  \delta_D(S,a)=\bigcup_{q\in S}\delta_G(q,a).
+\]
+Состояние $S$ принимающее, если оно содержит хотя бы одно принимающее состояние
+НКА:
+\[
+  S \text{ принимающее} \iff S \cap F_G \ne \varnothing.
+\]
+
+В реализации по умолчанию строится полный ДКА: если $\delta_D(S,a)=\varnothing$,
+то добавляется sink-состояние $\varnothing$ с петлями по всем символам алфавита.
+Флаг \texttt{--partial} отключает добавление пустых переходов и делает диаграмму
+компактнее.
+
+\section{Примеры работы и проверка}
+
+В каталоге \texttt{examples} лежат готовые standalone-\LaTeX{} документы,
+сгенерированные самой программой. Их можно пересобрать командой:
+\begin{lstlisting}[style=code]
+make examples
+\end{lstlisting}
+
+\begin{center}
+\scriptsize
+\begin{tabular}{p{0.24\linewidth} p{0.28\linewidth} p{0.37\linewidth}}
+\toprule
+Файл в \texttt{examples} & Выражение & Смысл примера \\
+\midrule
+\texttt{abb.tex} & \texttt{(a|b)*abb} &
+слова над алфавитом $\{a,b\}$, заканчивающиеся на \texttt{abb} \\
+\texttt{optional-prefix-}\newline\texttt{partial.tex} & \texttt{a?b} &
+опциональный оператор и вывод без sink-состояния через \texttt{--partial} \\
+\texttt{a-bc-star.tex} & \texttt{a(b|c)*} &
+конкатенация с итерацией группы и полный ДКА \\
+\texttt{escaped-star.tex} & \texttt{\textbackslash *} &
+экранирование метасимвола \texttt{*} \\
+\texttt{binary-ends-01.tex} & \texttt{(0|1)*01} &
+двоичные строки, заканчивающиеся на \texttt{01} \\
+\texttt{toy-identifier.tex} &
+\texttt{(a|b|c)}\newline\texttt{(a|b|c|0|1)*} &
+упрощенный идентификатор \\
+\texttt{signed-small-}\newline\texttt{integer.tex} &
+\texttt{(\textbackslash+|-)?}\newline\texttt{(0|1|2)+} &
+целое число с необязательным знаком \\
+\texttt{decimal-small-}\newline\texttt{number.tex} &
+\texttt{(0|1|2)+}\newline\texttt{(.(0|1|2)+)?} &
+число с необязательной дробной частью \\
+\texttt{http-scheme.tex} & \texttt{http(s)?} &
+схема \texttt{http} или \texttt{https} \\
+\texttt{keywords.tex} & \texttt{(if|else|while)} &
+несколько ключевых слов \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Для базового выражения \texttt{(a|b)*abb} программа принимает строки
+\texttt{abb}, \texttt{aabb}, \texttt{babb}, \texttt{abababb}. Пустая строка,
+а также \texttt{ab}, \texttt{abba}, \texttt{aba}, отвергаются.
+
+В проект добавлен test-suite \texttt{glushkov-dfa-tests}. Он запускается командой:
+\begin{lstlisting}[style=code]
+cabal test all
+\end{lstlisting}
+Тесты проверяют разбор входной грамматики, принятие и отвержение строк
+построенным ДКА, отличие полного ДКА от частичного и наличие ключевых элементов
+в сгенерированном \LaTeX/TikZ-коде.
+
+\section{Корректность}
+
+Корректность атрибутов доказывается структурной индукцией по регулярному
+выражению. Для базовых выражений $\varnothing$, $\varepsilon$ и $a_i$ утверждения
+следуют непосредственно из семантики. Для альтернативы множества первых и
+последних позиций объединяются, так как слово может быть порождено любой из
+ветвей. Для конкатенации первый символ либо берется из левой части, либо, если
+левая часть допускает $\varepsilon$, из правой; аналогично для последнего символа.
+Правило $\operatorname{Follow}$ для конкатенации фиксирует ровно тот факт, что
+последний символ слова из левой части может непосредственно предшествовать
+первому символу слова из правой части. Для итерации $*$ и $+$ последнее вхождение
+одной копии может предшествовать первому вхождению следующей копии.
+
+Из этих атрибутов следует корректность НКА Глушкова: путь
+\[
+  0 \to i_1 \to i_2 \to \dots \to i_k
+\]
+существует тогда и только тогда, когда в линеаризованном выражении есть слово,
+чьи последовательные позиции равны $i_1,\dots,i_k$. Начальный переход задается
+множеством $\operatorname{First}$, внутренние переходы --- множествами
+$\operatorname{Follow}$, а условие приемки --- множеством $\operatorname{Last}$
+и отдельным случаем $\varepsilon$.
+
+Детерминизация методом подмножеств сохраняет язык НКА: после чтения каждого
+префикса входа состояние ДКА содержит ровно множество состояний НКА, достижимых
+после чтения этого префикса. Поэтому построенный ДКА распознает тот же язык,
+что и НКА Глушкова, то есть $L(r)$.
+
+\section{Оценка сложности}
+
+Пусть $n$ --- число позиций в выражении, $k=|\Sigma|$.
+\begin{itemize}
+  \item Разбор строки и построение AST линейны по длине входа.
+  \item Вычисление атрибутов имеет худшую оценку $O(n^2 \log n)$ при хранении
+  множеств в сбалансированных деревьях: множество $\operatorname{Follow}$ в
+  худшем случае содержит $O(n^2)$ пар позиций.
+  \item НКА Глушкова имеет $n+1$ состояние и до $O(n^2)$ переходов.
+  \item Детерминизация в худшем случае экспоненциальна: до $2^{n+1}$ состояний,
+  по $k$ переходов из каждого состояния.
+\end{itemize}
+
+Минимизация ДКА в проект не включена: задача состоит именно в построении ДКА по
+алгоритму Глушкова и генерации диаграммы.
+
+\section{Структура реализации}
+
+\begin{center}
+\begin{tabular}{l p{0.62\linewidth}}
+\toprule
+Файл & Назначение \\
+\midrule
+\texttt{app/Main.hs} & CLI: разбор аргументов, чтение выражения, вывод LaTeX \\
+\texttt{src/Regex/AST.hs} & тип AST регулярного выражения \\
+\texttt{src/Regex/Parser.hs} & рекурсивный спуск по грамматике входного языка \\
+\texttt{src/Regex/Glushkov.hs} & линеаризация, атрибуты, НКА Глушкова, ДКА \\
+\texttt{src/Regex/Tikz.hs} & генерация TikZ-кода диаграммы \\
+\texttt{tests/Spec.hs} & тесты парсера, ДКА и TikZ-вывода \\
+\texttt{examples/*.tex} & готовые примеры сгенерированных диаграмм \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Пример запуска:
+\begin{lstlisting}[style=code]
+cabal run -v0 glushkov-dfa -- "(a|b)*abb" > dfa.tex
+pdflatex dfa.tex
+\end{lstlisting}
+
+Компактная диаграмма без sink-состояния:
+\begin{lstlisting}[style=code]
+cabal run -v0 glushkov-dfa -- --partial "(a|b)*abb" > dfa_partial.tex
+\end{lstlisting}
+
+\end{document}

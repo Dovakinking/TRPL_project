@@ -1,0 +1,45 @@
+cabal-version:      3.0
+name:               glushkov-dfa
+version:            0.1.0.0
+synopsis:           Build a DFA from a regular expression using the Glushkov algorithm
+description:        Course project for parsing regular expressions, building a DFA
+                    with the Glushkov position automaton construction, and printing
+                    a LaTeX/TikZ diagram.
+category:           Automata
+author:             TRPL course project
+maintainer:         TRPL course project
+build-type:         Simple
+
+library
+  exposed-modules:
+      Regex.AST
+      Regex.Parser
+      Regex.Glushkov
+      Regex.Tikz
+  hs-source-dirs:   src
+  build-depends:
+      base >= 4.14 && < 5
+    , containers >= 0.6 && < 0.9
+  default-language: Haskell2010
+  ghc-options:      -Wall
+
+executable glushkov-dfa
+  main-is:          Main.hs
+  hs-source-dirs:   app
+  build-depends:
+      base >= 4.14 && < 5
+    , containers >= 0.6 && < 0.9
+    , glushkov-dfa
+  default-language: Haskell2010
+  ghc-options:      -Wall -threaded
+
+test-suite glushkov-dfa-tests
+  type:             exitcode-stdio-1.0
+  main-is:          Spec.hs
+  hs-source-dirs:   tests
+  build-depends:
+      base >= 4.14 && < 5
+    , containers >= 0.6 && < 0.9
+    , glushkov-dfa
+  default-language: Haskell2010
+  ghc-options:      -Wall -threaded

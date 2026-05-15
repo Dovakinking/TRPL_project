@@ -1,0 +1,40 @@
+\documentclass[tikz,border=8pt]{standalone}
+\usepackage{amsmath}
+\usetikzlibrary{automata,positioning,arrows.meta}
+\begin{document}
+% State meanings:
+% q0 = {0} start
+% q1 = {1}
+% q2 = ∅
+% q3 = {2}
+% q4 = {3}
+% q5 = {4} accepting
+% q6 = {5} accepting
+% Accepting states: {5,6}
+% Complete with sink: True
+\begin{tikzpicture}[shorten >=1pt, on grid, auto, >=Stealth, node distance=2.8cm]
+  \node[state,initial] (q0) at (0.0,-0.0) {$q_{0}$};
+  \node[state] (q1) at (3.0,-0.0) {$q_{1}$};
+  \node[state] (q2) at (6.0,-0.0) {$q_{2}$};
+  \node[state] (q3) at (9.0,-0.0) {$q_{3}$};
+  \node[state] (q4) at (12.0,-0.0) {$q_{4}$};
+  \node[state,accepting] (q5) at (0.0,-2.4) {$q_{5}$};
+  \node[state,accepting] (q6) at (3.0,-2.4) {$q_{6}$};
+
+\path[->]
+  (q0) edge[bend left=14] node {\texttt{h}} (q1)
+  (q0) edge[bend left=14] node {\texttt{p}, \texttt{s}, \texttt{t}} (q2)
+  (q1) edge[bend left=14] node {\texttt{h}, \texttt{p}, \texttt{s}} (q2)
+  (q1) edge[bend left=14] node {\texttt{t}} (q3)
+  (q2) edge[loop above] node {\texttt{h}, \texttt{p}, \texttt{s}, \texttt{t}} (q2)
+  (q3) edge[bend left=18] node {\texttt{h}, \texttt{p}, \texttt{s}} (q2)
+  (q3) edge[bend left=14] node {\texttt{t}} (q4)
+  (q4) edge[bend left=18] node {\texttt{h}, \texttt{s}, \texttt{t}} (q2)
+  (q4) edge[bend left=14] node {\texttt{p}} (q5)
+  (q5) edge[bend left=18] node {\texttt{h}, \texttt{p}, \texttt{t}} (q2)
+  (q5) edge[bend left=14] node {\texttt{s}} (q6)
+  (q6) edge[bend left=18] node {\texttt{h}, \texttt{p}, \texttt{s}, \texttt{t}} (q2)
+;
+\end{tikzpicture}
+
+\end{document}

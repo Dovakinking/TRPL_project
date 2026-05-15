@@ -1,0 +1,9 @@
+dist-newstyle/
+.DS_Store
+report/*.aux
+report/*.log
+report/*.out
+report/*.toc
+report/*.dvi
+report/*.fdb_latexmk
+report/*.fls

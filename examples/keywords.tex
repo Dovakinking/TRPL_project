@@ -1,0 +1,64 @@
+\documentclass[tikz,border=8pt]{standalone}
+\usepackage{amsmath}
+\usetikzlibrary{automata,positioning,arrows.meta}
+\begin{document}
+% State meanings:
+% q0 = {0} start
+% q1 = {3}
+% q2 = ∅
+% q3 = {1}
+% q4 = {7}
+% q5 = {4}
+% q6 = {2} accepting
+% q7 = {8}
+% q8 = {5}
+% q9 = {9}
+% q10 = {6} accepting
+% q11 = {10}
+% q12 = {11} accepting
+% Accepting states: {6,10,12}
+% Complete with sink: True
+\begin{tikzpicture}[shorten >=1pt, on grid, auto, >=Stealth, node distance=2.8cm]
+  \node[state,initial] (q0) at (0.0,-0.0) {$q_{0}$};
+  \node[state] (q1) at (3.0,-0.0) {$q_{1}$};
+  \node[state] (q2) at (6.0,-0.0) {$q_{2}$};
+  \node[state] (q3) at (9.0,-0.0) {$q_{3}$};
+  \node[state] (q4) at (12.0,-0.0) {$q_{4}$};
+  \node[state] (q5) at (0.0,-2.4) {$q_{5}$};
+  \node[state,accepting] (q6) at (3.0,-2.4) {$q_{6}$};
+  \node[state] (q7) at (6.0,-2.4) {$q_{7}$};
+  \node[state] (q8) at (9.0,-2.4) {$q_{8}$};
+  \node[state] (q9) at (12.0,-2.4) {$q_{9}$};
+  \node[state,accepting] (q10) at (0.0,-4.8) {$q_{10}$};
+  \node[state] (q11) at (3.0,-4.8) {$q_{11}$};
+  \node[state,accepting] (q12) at (6.0,-4.8) {$q_{12}$};
+
+\path[->]
+  (q0) edge[bend left=14] node {\texttt{e}} (q1)
+  (q0) edge[bend left=14] node {\texttt{f}, \texttt{h}, \texttt{l}, \texttt{s}} (q2)
+  (q0) edge[bend left=14] node {\texttt{i}} (q3)
+  (q0) edge[bend left=14] node {\texttt{w}} (q4)
+  (q1) edge[bend left=14] node {\texttt{e}, \texttt{f}, \texttt{h}, \texttt{i}, \texttt{s}, \texttt{w}} (q2)
+  (q1) edge[bend left=14] node {\texttt{l}} (q5)
+  (q2) edge[loop above] node {\texttt{e}, \texttt{f}, \texttt{h}, \texttt{i}, \texttt{l}, \texttt{s}, \texttt{w}} (q2)
+  (q3) edge[bend left=18] node {\texttt{e}, \texttt{h}, \texttt{i}, \texttt{l}, \texttt{s}, \texttt{w}} (q2)
+  (q3) edge[bend left=14] node {\texttt{f}} (q6)
+  (q4) edge[bend left=18] node {\texttt{e}, \texttt{f}, \texttt{i}, \texttt{l}, \texttt{s}, \texttt{w}} (q2)
+  (q4) edge[bend left=14] node {\texttt{h}} (q7)
+  (q5) edge[bend left=18] node {\texttt{e}, \texttt{f}, \texttt{h}, \texttt{i}, \texttt{l}, \texttt{w}} (q2)
+  (q5) edge[bend left=14] node {\texttt{s}} (q8)
+  (q6) edge[bend left=18] node {\texttt{e}, \texttt{f}, \texttt{h}, \texttt{i}, \texttt{l}, \texttt{s}, \texttt{w}} (q2)
+  (q7) edge[bend left=18] node {\texttt{e}, \texttt{f}, \texttt{h}, \texttt{l}, \texttt{s}, \texttt{w}} (q2)
+  (q7) edge[bend left=14] node {\texttt{i}} (q9)
+  (q8) edge[bend left=18] node {\texttt{f}, \texttt{h}, \texttt{i}, \texttt{l}, \texttt{s}, \texttt{w}} (q2)
+  (q8) edge[bend left=14] node {\texttt{e}} (q10)
+  (q9) edge[bend left=18] node {\texttt{e}, \texttt{f}, \texttt{h}, \texttt{i}, \texttt{s}, \texttt{w}} (q2)
+  (q9) edge[bend left=14] node {\texttt{l}} (q11)
+  (q10) edge[bend left=18] node {\texttt{e}, \texttt{f}, \texttt{h}, \texttt{i}, \texttt{l}, \texttt{s}, \texttt{w}} (q2)
+  (q11) edge[bend left=18] node {\texttt{f}, \texttt{h}, \texttt{i}, \texttt{l}, \texttt{s}, \texttt{w}} (q2)
+  (q11) edge[bend left=14] node {\texttt{e}} (q12)
+  (q12) edge[bend left=18] node {\texttt{e}, \texttt{f}, \texttt{h}, \texttt{i}, \texttt{l}, \texttt{s}, \texttt{w}} (q2)
+;
+\end{tikzpicture}
+
+\end{document}
